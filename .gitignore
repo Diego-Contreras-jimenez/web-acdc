@@ -1,0 +1,23 @@
+# Material previo / referencia local
+legacy/
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Node / Web
+node_modules/
+dist/
+build/
+.astro/
+.next/
+.vite/
+.cache/
+*.log
+
+# Editores y SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
