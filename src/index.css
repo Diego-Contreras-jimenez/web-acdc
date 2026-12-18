@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-editorial: "Cormorant Garamond", Georgia, serif;
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, sans-serif;
+}
+
+/* ============================================================================
+   Temas tradicionales ACDC:
+   - [data-ambito="sev"]: Pergamino cálido, grana/burdeos y albero/oro viejo
+   - [data-ambito="cad"]: Más luminoso (cal/sal) con toques azul marino clásico
+   ============================================================================ */
+
+:root,
+[data-ambito="sev"] {
+  --acdc-bg: #f6efe2;
+  --acdc-bg-subtle: #eee3cf;
+  --acdc-surface: #fffbf3;
+  --acdc-surface-alt: #f2e8d7;
+  --acdc-sidebar: #efe4d0;
+  --acdc-border: #d7c3a3;
+  --acdc-border-strong: #b89a6e;
+  --acdc-ink: #241b15;
+  --acdc-ink-muted: #5f4f42;
+  --acdc-ink-soft: #7f6d5c;
+
+  --acdc-header-bg: #140f0d;
+  --acdc-header-surface: #211814;
+  --acdc-header-ink: #f7eedd;
+  --acdc-header-muted: #cbbba0;
+  --acdc-header-border: #3d2e24;
+
+  --acdc-primary: #9b1b16;
+  --acdc-primary-hover: #7c1410;
+  --acdc-primary-soft: #f7e4df;
+  --acdc-primary-ink: #fffaf2;
+
+  --acdc-accent: #c5852a;
+  --acdc-accent-deep: #966014;
+  --acdc-accent-soft: #f8ebd3;
+
+  --acdc-badge-bg: #f4e6cc;
+  --acdc-badge-ink: #6f470c;
+
+  --acdc-dict-bg: #fcf8ef;
+  --acdc-dict-rule: #9b1b16;
+}
+
+[data-ambito="cad"] {
+  --acdc-bg: #f6f9fc;
+  --acdc-bg-subtle: #eaf1f7;
+  --acdc-surface: #ffffff;
+  --acdc-surface-alt: #f0f5fa;
+  --acdc-sidebar: #ebf2f8;
+  --acdc-border: #c5d6e6;
+  --acdc-border-strong: #8faec8;
+  --acdc-ink: #162432;
+  --acdc-ink-muted: #42576b;
+  --acdc-ink-soft: #63798e;
+
+  --acdc-header-bg: #0d2136;
+  --acdc-header-surface: #15314e;
+  --acdc-header-ink: #f4f8fc;
+  --acdc-header-muted: #b8cde0;
+  --acdc-header-border: #254769;
+
+  --acdc-primary: #163f66;
+  --acdc-primary-hover: #0e2c49;
+  --acdc-primary-soft: #e2edf7;
+  --acdc-primary-ink: #ffffff;
+
+  --acdc-accent: #b88433;
+  --acdc-accent-deep: #865d1c;
+  --acdc-accent-soft: #f7efe0;
+
+  --acdc-badge-bg: #e1edf7;
+  --acdc-badge-ink: #163f66;
+
+  --acdc-dict-bg: #ffffff;
+  --acdc-dict-rule: #163f66;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-serif);
+  background-color: var(--acdc-bg);
+  color: var(--acdc-ink);
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(rgba(120, 95, 65, 0.045) 1px, transparent 0),
+    radial-gradient(rgba(120, 95, 65, 0.03) 1px, transparent 0);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+[data-ambito="cad"] body,
+.ambito-root[data-ambito="cad"] {
+  background-image:
+    radial-gradient(rgba(22, 63, 102, 0.038) 1px, transparent 0),
+    radial-gradient(rgba(22, 63, 102, 0.022) 1px, transparent 0);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-serif-body {
+  font-family: var(--font-serif);
+}
+
+.font-ui {
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Doble filete editorial clásico */
+.classic-card {
+  background-color: var(--acdc-surface);
+  border: 1px solid var(--acdc-border);
+  box-shadow:
+    0 1px 2px rgba(20, 15, 13, 0.04),
+    0 6px 18px rgba(20, 15, 13, 0.04);
+}
+
+.classic-double-rule {
+  border-top: 3px double var(--acdc-border-strong);
+  border-bottom: 1px solid var(--acdc-border);
+}
+
+.classic-section-divider {
+  height: 6px;
+  border-top: 1px solid var(--acdc-border-strong);
+  border-bottom: 1px solid var(--acdc-border);
+}
+
+/* Estética de diccionario RAE */
+.rae-card {
+  background-color: var(--acdc-dict-bg);
+  border: 1px solid var(--acdc-border);
+  border-left: 4px solid var(--acdc-dict-rule);
+  box-shadow:
+    inset 0 0 0 3px var(--acdc-surface),
+    inset 0 0 0 4px var(--acdc-border),
+    0 6px 20px rgba(20, 15, 13, 0.05);
+}

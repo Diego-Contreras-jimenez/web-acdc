@@ -1,0 +1,13 @@
+/// <reference types="vite/client" />
+
+interface ImportMetaEnv {
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_ANON_KEY?: string;
+  readonly VITE_AUTH_EMAIL_DOMAIN?: string;
+  readonly VITE_WEB3FORMS_ACCESS_KEY?: string;
+  readonly VITE_FORMSPREE_ENDPOINT?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}
