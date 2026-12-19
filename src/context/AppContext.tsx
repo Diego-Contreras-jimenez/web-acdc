@@ -12,8 +12,13 @@ import type {
   Acta,
   ActaInput,
   Ambito,
+  BarPendiente,
+  BarPendienteInput,
   ContenidoAmbito,
+  Convocatoria,
+  ConvocatoriaInput,
   MensajeContacto,
+  MensajeSocio,
   Miembro,
   Receta,
   RecetaInput,
@@ -38,8 +43,12 @@ interface AppContextValue {
   favoritos: ResenaConRanking[];
   recetas: Receta[];
   actas: Acta[];
+  convocatorias: Convocatoria[];
   mensajesContacto: MensajeContacto[];
   unreadMensajesCount: number;
+  baresPendientes: BarPendiente[];
+  pendingBaresCount: number;
+  mensajesSocios: MensajeSocio[];
   loading: boolean;
   currentMember: Miembro | null;
 
@@ -67,8 +76,23 @@ interface AppContextValue {
 
   updateMiembroPerfil: (
     miembroId: string,
-    patch: Pick<Miembro, 'cargo' | 'biografia'>,
+    patch: Pick<Miembro, 'nombre' | 'cargo' | 'biografia'>,
   ) => Promise<void>;
+
+  createConvocatoria: (input: ConvocatoriaInput) => Promise<Convocatoria>;
+  updateConvocatoria: (
+    id: string,
+    input: Partial<ConvocatoriaInput>,
+  ) => Promise<Convocatoria>;
+  deleteConvocatoria: (id: string) => Promise<void>;
+
+  refreshZonaSocios: () => Promise<void>;
+  createBarPendiente: (input: BarPendienteInput) => Promise<BarPendiente>;
+  toggleBarPendienteProbado: (id: string, probado: boolean) => Promise<void>;
+  deleteBarPendiente: (id: string) => Promise<void>;
+
+  createMensajeSocio: (contenido: string) => Promise<MensajeSocio>;
+  deleteMensajeSocio: (id: string) => Promise<void>;
 
   uploadImage: (file: File, folder: 'resenas' | 'recetas') => Promise<string>;
   uploadPdf: (file: File) => Promise<{ url: string; fileName: string }>;
@@ -95,7 +119,10 @@ export function AppProvider({
   const [rawResenas, setRawResenas] = useState<Resena[]>([]);
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [actas, setActas] = useState<Acta[]>([]);
+  const [convocatorias, setConvocatorias] = useState<Convocatoria[]>([]);
   const [mensajesContacto, setMensajesContacto] = useState<MensajeContacto[]>([]);
+  const [baresPendientes, setBaresPendientes] = useState<BarPendiente[]>([]);
+  const [mensajesSocios, setMensajesSocios] = useState<MensajeSocio[]>([]);
   const [currentMember, setCurrentMember] = useState<Miembro | null>(null);
   const [loading, setLoading] = useState(true);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -113,22 +140,43 @@ export function AppProvider({
 
   const refreshMensajes = useCallback(async () => {
     try {
-      const msgs = await dataRepository.getMensajesContacto();
+      const [msgs, pendientes] = await Promise.all([
+        dataRepository.getMensajesContacto(),
+        dataRepository.getBaresPendientes(),
+      ]);
       setMensajesContacto(msgs);
+      setBaresPendientes(pendientes);
     } catch {
       setMensajesContacto([]);
+    }
+  }, []);
+
+  const refreshZonaSocios = useCallback(async () => {
+    try {
+      const [pendientes, internos, convs] = await Promise.all([
+        dataRepository.getBaresPendientes(),
+        dataRepository.getMensajesSocios(),
+        dataRepository.getConvocatorias(),
+      ]);
+      setBaresPendientes(pendientes);
+      setMensajesSocios(internos);
+      setConvocatorias(convs);
+    } catch {
+      setBaresPendientes([]);
+      setMensajesSocios([]);
     }
   }, []);
 
   const refreshData = useCallback(async () => {
     setLoading(true);
     try {
-      const [m, c, res, rec, act, session] = await Promise.all([
+      const [m, c, res, rec, act, convs, session] = await Promise.all([
         dataRepository.getMiembros(),
         dataRepository.getContenidoAmbito(ambito),
         dataRepository.getResenas(ambito),
         dataRepository.getRecetas(ambito),
         dataRepository.getActas(),
+        dataRepository.getConvocatorias(),
         dataRepository.getCurrentSession(),
       ]);
       setMiembros(m);
@@ -136,13 +184,22 @@ export function AppProvider({
       setRawResenas(res);
       setRecetas(rec);
       setActas(act);
+      setConvocatorias(convs);
       setCurrentMember(session);
 
       if (session) {
-        const msgs = await dataRepository.getMensajesContacto();
+        const [msgs, pendientes, internos] = await Promise.all([
+          dataRepository.getMensajesContacto(),
+          dataRepository.getBaresPendientes(),
+          dataRepository.getMensajesSocios(),
+        ]);
         setMensajesContacto(msgs);
+        setBaresPendientes(pendientes);
+        setMensajesSocios(internos);
       } else {
         setMensajesContacto([]);
+        setBaresPendientes([]);
+        setMensajesSocios([]);
       }
     } catch (err) {
       console.error('Error cargando datos:', err);
@@ -166,24 +223,32 @@ export function AppProvider({
     () => mensajesContacto.filter((m) => !m.leido).length,
     [mensajesContacto],
   );
+  const pendingBaresCount = useMemo(
+    () => baresPendientes.filter((b) => !b.probado).length,
+    [baresPendientes],
+  );
 
   const login = useCallback(
     async (identifier: string, password: string) => {
       const res = await dataRepository.login(identifier, password);
       if (res.ok && res.miembro) {
         setCurrentMember(res.miembro);
-        await refreshMensajes();
+        await Promise.all([refreshMensajes(), refreshZonaSocios()]);
         notify(`Sesión iniciada como ${res.miembro.nombre}.`);
       }
       return { ok: res.ok, error: res.error };
     },
-    [notify, refreshMensajes],
+    [notify, refreshMensajes, refreshZonaSocios],
   );
 
   const logout = useCallback(async () => {
     await dataRepository.logout();
     setCurrentMember(null);
     setMensajesContacto([]);
+    setBaresPendientes([]);
+    setMensajesSocios([]);
+    const publicConvs = await dataRepository.getConvocatorias();
+    setConvocatorias(publicConvs);
     notify('Sesión cerrada.');
   }, [notify]);
 
@@ -293,12 +358,105 @@ export function AppProvider({
   );
 
   const updateMiembroPerfil = useCallback(
-    async (miembroId: string, patch: Pick<Miembro, 'cargo' | 'biografia'>) => {
+    async (
+      miembroId: string,
+      patch: Pick<Miembro, 'nombre' | 'cargo' | 'biografia'>,
+    ) => {
       await dataRepository.updateMiembroPerfil(miembroId, patch);
       await refreshData();
-      notify('Perfil actualizado.');
+      notify('Perfil y alias actualizados.');
     },
     [notify, refreshData],
+  );
+
+  const createConvocatoria = useCallback(
+    async (input: ConvocatoriaInput) => {
+      const created = await dataRepository.createConvocatoria(input);
+      const convs = await dataRepository.getConvocatorias();
+      setConvocatorias(convs);
+      notify(`Convocatoria en «${created.nombreBar}» publicada.`);
+      return created;
+    },
+    [notify],
+  );
+
+  const updateConvocatoria = useCallback(
+    async (id: string, input: Partial<ConvocatoriaInput>) => {
+      const updated = await dataRepository.updateConvocatoria(id, input);
+      const convs = await dataRepository.getConvocatorias();
+      setConvocatorias(convs);
+      notify('Convocatoria actualizada.');
+      return updated;
+    },
+    [notify],
+  );
+
+  const deleteConvocatoria = useCallback(
+    async (id: string) => {
+      await dataRepository.deleteConvocatoria(id);
+      const convs = await dataRepository.getConvocatorias();
+      setConvocatorias(convs);
+      notify('Convocatoria eliminada.');
+    },
+    [notify],
+  );
+
+  const createBarPendiente = useCallback(
+    async (input: BarPendienteInput) => {
+      const created = await dataRepository.createBarPendiente(input);
+      const list = await dataRepository.getBaresPendientes();
+      setBaresPendientes(list);
+      notify(`«${created.nombreLocal}» añadido a bares pendientes.`);
+      return created;
+    },
+    [notify],
+  );
+
+  const toggleBarPendienteProbado = useCallback(
+    async (id: string, probado: boolean) => {
+      await dataRepository.toggleBarPendienteProbado(id, probado);
+      const list = await dataRepository.getBaresPendientes();
+      setBaresPendientes(list);
+      notify(probado ? 'Marcado como probado.' : 'Devuelto a pendientes.');
+    },
+    [notify],
+  );
+
+  const deleteBarPendiente = useCallback(
+    async (id: string) => {
+      await dataRepository.deleteBarPendiente(id);
+      const list = await dataRepository.getBaresPendientes();
+      setBaresPendientes(list);
+      notify('Local eliminado de la lista de pendientes.');
+    },
+    [notify],
+  );
+
+  const createMensajeSocio = useCallback(
+    async (contenido: string) => {
+      if (!currentMember) {
+        throw new Error('Debes iniciar sesión como socio.');
+      }
+      const created = await dataRepository.createMensajeSocio(
+        currentMember.id,
+        contenido,
+      );
+      const list = await dataRepository.getMensajesSocios();
+      setMensajesSocios(list);
+      notify('Mensaje publicado en el tablón interno.');
+      return created;
+    },
+    [currentMember, notify],
+  );
+
+  const deleteMensajeSocio = useCallback(
+    async (id: string) => {
+      await dataRepository.deleteMensajeSocio(id);
+      const list = await dataRepository.getMensajesSocios();
+      setMensajesSocios(list);
+      notify('Mensaje interno eliminado.');
+    },
+    [notify],
   );
 
   const uploadImage = useCallback(
@@ -338,8 +496,12 @@ export function AppProvider({
     favoritos,
     recetas,
     actas,
+    convocatorias,
     mensajesContacto,
     unreadMensajesCount,
+    baresPendientes,
+    pendingBaresCount,
+    mensajesSocios,
     loading,
     currentMember,
     loginModalOpen,
@@ -357,6 +519,15 @@ export function AppProvider({
     updateActa,
     deleteActa,
     updateMiembroPerfil,
+    createConvocatoria,
+    updateConvocatoria,
+    deleteConvocatoria,
+    refreshZonaSocios,
+    createBarPendiente,
+    toggleBarPendienteProbado,
+    deleteBarPendiente,
+    createMensajeSocio,
+    deleteMensajeSocio,
     uploadImage,
     uploadPdf,
     refreshMensajes,

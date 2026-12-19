@@ -3,11 +3,17 @@ import type {
   Acta,
   ActaInput,
   Ambito,
+  BarPendiente,
+  BarPendienteInput,
   ContenidoAmbito,
+  Convocatoria,
+  ConvocatoriaInput,
   ElaboracionChicharron,
   MensajeContacto,
   MensajeContactoInput,
+  MensajeSocio,
   Miembro,
+  OrigenBarPendiente,
   PuntuacionMiembro,
   Receta,
   RecetaInput,
@@ -15,6 +21,7 @@ import type {
   ResenaInput,
   RolMiembro,
   TipoMensajeContacto,
+  VisitaHistorial,
 } from '../types/domain';
 import { crearSlug, normalizarNota } from '../utils/scoring';
 import { optimizeImageToBlob } from './imageUtils';
@@ -59,6 +66,7 @@ interface DbResena {
   es_ejemplo: boolean;
   foto_principal_url: string | null;
   etiquetas: string[] | null;
+  historial_visitas?: VisitaHistorial[] | null;
   creado_por: string | null;
   created_at: string;
   updated_at: string;
@@ -115,6 +123,41 @@ interface DbMensajeContacto {
   created_at: string;
 }
 
+interface DbBarPendiente {
+  id: string;
+  ambito: Ambito;
+  nombre_local: string;
+  ubicacion_local: string;
+  notas: string;
+  sugerido_por: string;
+  origen: OrigenBarPendiente;
+  probado: boolean;
+  mensaje_contacto_id: string | null;
+  creado_por: string | null;
+  created_at: string;
+}
+
+interface DbConvocatoria {
+  id: string;
+  titulo: string;
+  nombre_bar: string;
+  ubicacion: string;
+  fecha_cata: string;
+  hora: string | null;
+  ambito: Ambito | null;
+  notas: string;
+  es_publica: boolean;
+  creado_por: string | null;
+  created_at: string;
+}
+
+interface DbMensajeSocio {
+  id: string;
+  autor_id: string;
+  contenido: string;
+  created_at: string;
+}
+
 function getClient() {
   if (!supabase) {
     throw new Error('Supabase no está configurado en las variables de entorno.');
@@ -164,6 +207,9 @@ function mapResena(row: DbResena): Resena {
     fotoPrincipalUrl: row.foto_principal_url ?? undefined,
     etiquetas: row.etiquetas ?? [],
     puntuaciones,
+    historialVisitas: Array.isArray(row.historial_visitas)
+      ? row.historial_visitas
+      : [],
     creadoPor: row.creado_por ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -222,6 +268,47 @@ function mapMensaje(row: DbMensajeContacto): MensajeContacto {
     asunto: row.asunto ?? undefined,
     mensaje: row.mensaje,
     leido: row.leido,
+    createdAt: row.created_at,
+  };
+}
+
+function mapBarPendiente(row: DbBarPendiente): BarPendiente {
+  return {
+    id: row.id,
+    ambito: row.ambito,
+    nombreLocal: row.nombre_local,
+    ubicacionLocal: row.ubicacion_local,
+    notas: row.notas,
+    sugeridoPor: row.sugerido_por,
+    origen: row.origen,
+    probado: row.probado,
+    mensajeContactoId: row.mensaje_contacto_id ?? undefined,
+    creadoPor: row.creado_por ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+function mapConvocatoria(row: DbConvocatoria): Convocatoria {
+  return {
+    id: row.id,
+    titulo: row.titulo,
+    nombreBar: row.nombre_bar,
+    ubicacion: row.ubicacion,
+    fechaCata: row.fecha_cata,
+    hora: row.hora ?? undefined,
+    ambito: row.ambito ?? undefined,
+    notas: row.notas,
+    esPublica: row.es_publica,
+    creadoPor: row.creado_por ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+function mapMensajeSocio(row: DbMensajeSocio): MensajeSocio {
+  return {
+    id: row.id,
+    autorId: row.autor_id,
+    contenido: row.contenido,
     createdAt: row.created_at,
   };
 }
@@ -308,6 +395,20 @@ export class SupabaseRepository implements DataRepository {
     return (data as DbActa[]).map(mapActa);
   }
 
+  async getConvocatorias(): Promise<Convocatoria[]> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('convocatorias')
+      .select('*')
+      .order('fecha_cata', { ascending: true });
+
+    if (error) {
+      console.warn('No se pudieron cargar convocatorias:', error.message);
+      return [];
+    }
+    return (data as DbConvocatoria[]).map(mapConvocatoria);
+  }
+
   async createResena(input: ResenaInput): Promise<Resena> {
     const client = getClient();
     const slug = await resolveUniqueSlug(
@@ -316,28 +417,34 @@ export class SupabaseRepository implements DataRepository {
       input.nombreRestaurante,
     );
 
+    const payload: Record<string, unknown> = {
+      ambito: input.ambito,
+      slug,
+      nombre_restaurante: input.nombreRestaurante,
+      barrio_zona: input.barrioZona,
+      direccion: input.direccion,
+      enlace_maps: input.enlaceMaps ?? null,
+      fecha_visita: input.fechaVisita,
+      precio_orientativo: input.precioOrientativo || null,
+      resumen: input.resumen,
+      texto_resena: input.textoResena,
+      es_favorito: input.esFavorito,
+      para_comer_alli: input.paraComerAlli,
+      para_llevar: input.paraLlevar,
+      elaboracion: input.elaboracion,
+      es_ejemplo: false,
+      foto_principal_url: input.fotoPrincipalUrl ?? null,
+      etiquetas: input.etiquetas,
+      creado_por: input.creadoPor || null,
+    };
+
+    if (input.historialVisitas && input.historialVisitas.length > 0) {
+      payload.historial_visitas = input.historialVisitas;
+    }
+
     const { data, error } = await client
       .from('resenas')
-      .insert({
-        ambito: input.ambito,
-        slug,
-        nombre_restaurante: input.nombreRestaurante,
-        barrio_zona: input.barrioZona,
-        direccion: input.direccion,
-        enlace_maps: input.enlaceMaps ?? null,
-        fecha_visita: input.fechaVisita,
-        precio_orientativo: input.precioOrientativo || null,
-        resumen: input.resumen,
-        texto_resena: input.textoResena,
-        es_favorito: input.esFavorito,
-        para_comer_alli: input.paraComerAlli,
-        para_llevar: input.paraLlevar,
-        elaboracion: input.elaboracion,
-        es_ejemplo: false,
-        foto_principal_url: input.fotoPrincipalUrl ?? null,
-        etiquetas: input.etiquetas,
-        creado_por: input.creadoPor || null,
-      })
+      .insert(payload)
       .select('*')
       .single();
 
@@ -393,21 +500,41 @@ export class SupabaseRepository implements DataRepository {
     if (patch.fotoPrincipalUrl !== undefined)
       dbPatch.foto_principal_url = patch.fotoPrincipalUrl || null;
     if (patch.etiquetas !== undefined) dbPatch.etiquetas = patch.etiquetas;
+    if (patch.historialVisitas !== undefined)
+      dbPatch.historial_visitas = patch.historialVisitas;
 
     const { error } = await client.from('resenas').update(dbPatch).eq('id', id);
     if (error) throw new Error(error.message);
 
     if (patch.puntuaciones) {
-      const upsertRows = patch.puntuaciones.map((p) => ({
-        resena_id: id,
-        miembro_id: p.miembroId,
-        nota: normalizarNota(p.nota),
-        comentario_breve: p.comentarioBreve ?? null,
-      }));
-      const { error: scoreErr } = await client
-        .from('puntuaciones_resena')
-        .upsert(upsertRows, { onConflict: 'resena_id,miembro_id' });
-      if (scoreErr) throw new Error(scoreErr.message);
+      const participatingIds = patch.puntuaciones.map((p) => p.miembroId);
+
+      if (participatingIds.length > 0) {
+        const upsertRows = patch.puntuaciones.map((p) => ({
+          resena_id: id,
+          miembro_id: p.miembroId,
+          nota: normalizarNota(p.nota),
+          comentario_breve: p.comentarioBreve ?? null,
+        }));
+        const { error: scoreErr } = await client
+          .from('puntuaciones_resena')
+          .upsert(upsertRows, { onConflict: 'resena_id,miembro_id' });
+        if (scoreErr) throw new Error(scoreErr.message);
+
+        // Eliminar puntuaciones de socios que ya no figuran como participantes
+        const { error: cleanupErr } = await client
+          .from('puntuaciones_resena')
+          .delete()
+          .eq('resena_id', id)
+          .not('miembro_id', 'in', `(${participatingIds.join(',')})`);
+        if (cleanupErr) throw new Error(cleanupErr.message);
+      } else {
+        const { error: delErr } = await client
+          .from('puntuaciones_resena')
+          .delete()
+          .eq('resena_id', id);
+        if (delErr) throw new Error(delErr.message);
+      }
     }
 
     const { data, error: fetchErr } = await client
@@ -551,18 +678,164 @@ export class SupabaseRepository implements DataRepository {
 
   async updateMiembroPerfil(
     miembroId: string,
-    patch: Pick<Miembro, 'cargo' | 'biografia'>,
+    patch: Pick<Miembro, 'nombre' | 'cargo' | 'biografia'>,
   ): Promise<Miembro> {
     const client = getClient();
     const { data, error } = await client
       .from('miembros')
-      .update({ cargo: patch.cargo, biografia: patch.biografia })
+      .update({
+        nombre: patch.nombre,
+        cargo: patch.cargo,
+        biografia: patch.biografia,
+      })
       .eq('id', miembroId)
       .select('id, username, nombre, cargo, biografia, rol, orden, activo')
       .single();
 
     if (error) throw new Error(error.message);
     return mapMiembro(data as DbMiembro);
+  }
+
+  async createConvocatoria(input: ConvocatoriaInput): Promise<Convocatoria> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('convocatorias')
+      .insert({
+        titulo: input.titulo,
+        nombre_bar: input.nombreBar,
+        ubicacion: input.ubicacion,
+        fecha_cata: input.fechaCata,
+        hora: input.hora || null,
+        ambito: input.ambito ?? null,
+        notas: input.notas,
+        es_publica: input.esPublica,
+        creado_por: input.creadoPor || null,
+      })
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    return mapConvocatoria(data as DbConvocatoria);
+  }
+
+  async updateConvocatoria(
+    id: string,
+    patch: Partial<ConvocatoriaInput>,
+  ): Promise<Convocatoria> {
+    const client = getClient();
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.titulo !== undefined) dbPatch.titulo = patch.titulo;
+    if (patch.nombreBar !== undefined) dbPatch.nombre_bar = patch.nombreBar;
+    if (patch.ubicacion !== undefined) dbPatch.ubicacion = patch.ubicacion;
+    if (patch.fechaCata !== undefined) dbPatch.fecha_cata = patch.fechaCata;
+    if (patch.hora !== undefined) dbPatch.hora = patch.hora || null;
+    if (patch.ambito !== undefined) dbPatch.ambito = patch.ambito ?? null;
+    if (patch.notas !== undefined) dbPatch.notas = patch.notas;
+    if (patch.esPublica !== undefined) dbPatch.es_publica = patch.esPublica;
+
+    const { data, error } = await client
+      .from('convocatorias')
+      .update(dbPatch)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    return mapConvocatoria(data as DbConvocatoria);
+  }
+
+  async deleteConvocatoria(id: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.from('convocatorias').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  }
+
+  async getBaresPendientes(): Promise<BarPendiente[]> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('bares_pendientes')
+      .select('*')
+      .order('created_at', { ascending: true });
+
+    if (error) return [];
+    return (data as DbBarPendiente[]).map(mapBarPendiente);
+  }
+
+  async createBarPendiente(input: BarPendienteInput): Promise<BarPendiente> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('bares_pendientes')
+      .insert({
+        ambito: input.ambito,
+        nombre_local: input.nombreLocal,
+        ubicacion_local: input.ubicacionLocal,
+        notas: input.notas,
+        sugerido_por: input.sugeridoPor,
+        origen: input.origen,
+        mensaje_contacto_id: input.mensajeContactoId ?? null,
+        creado_por: input.creadoPor || null,
+      })
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    return mapBarPendiente(data as DbBarPendiente);
+  }
+
+  async toggleBarPendienteProbado(id: string, probado: boolean): Promise<void> {
+    const client = getClient();
+    const { error } = await client
+      .from('bares_pendientes')
+      .update({ probado })
+      .eq('id', id);
+    if (error) throw new Error(error.message);
+  }
+
+  async deleteBarPendiente(id: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client
+      .from('bares_pendientes')
+      .delete()
+      .eq('id', id);
+    if (error) throw new Error(error.message);
+  }
+
+  async getMensajesSocios(): Promise<MensajeSocio[]> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('mensajes_socios')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) return [];
+    return (data as DbMensajeSocio[]).map(mapMensajeSocio);
+  }
+
+  async createMensajeSocio(
+    autorId: string,
+    contenido: string,
+  ): Promise<MensajeSocio> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('mensajes_socios')
+      .insert({
+        autor_id: autorId,
+        contenido: contenido.trim(),
+      })
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    return mapMensajeSocio(data as DbMensajeSocio);
+  }
+
+  async deleteMensajeSocio(id: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client
+      .from('mensajes_socios')
+      .delete()
+      .eq('id', id);
+    if (error) throw new Error(error.message);
   }
 
   async uploadImage(

@@ -293,7 +293,7 @@ export function ContactPage() {
                         onChange={() => setAmbitoSugerencia('sev')}
                         className="accent-[var(--acdc-primary)]"
                       />
-                      Chicharrón de Sevilla
+                      Chicharrón frito
                     </label>
                     <label
                       className="font-ui flex cursor-pointer items-center gap-2 rounded-sm border px-3.5 py-2 text-sm font-semibold"
@@ -340,14 +340,14 @@ export function ContactPage() {
                   </div>
                   <div>
                     <label className="font-ui mb-1 block text-xs font-semibold uppercase tracking-wider">
-                      Barrio / localidad *
+                      Barrio / dirección (Sevilla) *
                     </label>
                     <input
                       type="text"
                       required
                       value={ubicacionLocal}
                       onChange={(e) => setUbicacionLocal(e.target.value)}
-                      placeholder="Dirección, barrio o pueblo"
+                      placeholder="Ej. Triana, Calle Feria…"
                       className="font-serif-body w-full rounded-sm border px-3 py-2 text-sm"
                       style={{
                         backgroundColor: 'var(--acdc-bg)',
@@ -468,7 +468,7 @@ export function ContactPage() {
                               className="font-ui rounded-sm border px-2 py-0.5 text-[11px] font-semibold"
                               style={{ borderColor: 'var(--acdc-border-strong)' }}
                             >
-                              {msg.ambitoSugerencia === 'sev' ? 'Sevilla' : 'Cádiz'}
+                              {msg.ambitoSugerencia === 'sev' ? 'Frito' : 'De Cádiz'}
                             </span>
                           )}
                           {!msg.leido && (

@@ -1,26 +1,45 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { KeyRound, Menu, UserCheck, X } from 'lucide-react';
+import { KeyRound, Lock, Menu, UserCheck, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Ambito } from '../types/domain';
+import { emblemaAmbito, etiquetaAmbitoChicharron } from '../utils/scoring';
 
 export function Header() {
-  const { ambito, currentMember, unreadMensajesCount, setLoginModalOpen } = useApp();
+  const {
+    ambito,
+    currentMember,
+    unreadMensajesCount,
+    pendingBaresCount,
+    setLoginModalOpen,
+  } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = [
-    { to: `/${ambito}`, label: 'Inicio', end: true, badge: 0 },
-    { to: `/${ambito}/resenas`, label: 'Reseñas', end: false, badge: 0 },
-    { to: `/${ambito}/recetas`, label: 'Recetas', end: false, badge: 0 },
-    { to: `/${ambito}/actas`, label: 'Actas', end: false, badge: 0 },
+    { to: `/${ambito}`, label: 'Inicio', end: true, badge: 0, privateOnly: false },
+    { to: `/${ambito}/resenas`, label: 'Reseñas', end: false, badge: 0, privateOnly: false },
+    { to: `/${ambito}/recetas`, label: 'Recetas', end: false, badge: 0, privateOnly: false },
+    { to: `/${ambito}/actas`, label: 'Actas', end: false, badge: 0, privateOnly: false },
     {
       to: `/${ambito}/contacto`,
       label: 'Contacto',
       end: false,
       badge: currentMember ? unreadMensajesCount : 0,
+      privateOnly: false,
     },
+    ...(currentMember
+      ? [
+          {
+            to: `/${ambito}/socios`,
+            label: 'Zona Socios',
+            end: false,
+            badge: pendingBaresCount,
+            privateOnly: true,
+          },
+        ]
+      : []),
   ];
 
   const handleSwitchAmbito = (target: Ambito) => {
@@ -35,7 +54,7 @@ export function Header() {
       navigate(`/${target}/resenas`);
     } else if (section === 'recetas') {
       navigate(`/${target}/recetas`);
-    } else if (section === 'actas' || section === 'contacto') {
+    } else if (section === 'actas' || section === 'contacto' || section === 'socios') {
       const rest = segments.slice(1).join('/');
       navigate(`/${target}/${rest}`);
     } else {
@@ -65,8 +84,8 @@ export function Header() {
             style={{ borderColor: 'var(--acdc-accent)' }}
           >
             <img
-              src="/images/emblema-acdc-header.jpg"
-              alt="Emblema ACDC"
+              src={emblemaAmbito(ambito, 'header')}
+              alt={`Emblema ACDC (${etiquetaAmbitoChicharron(ambito)})`}
               className="h-full w-full object-contain"
             />
           </div>
@@ -78,20 +97,20 @@ export function Header() {
               className="font-ui hidden text-[11px] uppercase tracking-[0.14em] sm:block"
               style={{ color: 'var(--acdc-header-muted)' }}
             >
-              {ambito === 'sev' ? 'Sevilla' : 'Cádiz'}
+              {etiquetaAmbitoChicharron(ambito)}
             </span>
           </div>
         </Link>
 
         {/* Navegación principal escritorio */}
-        <nav aria-label="Navegación principal" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Navegación principal" className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `font-ui relative inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold uppercase tracking-[0.1em] transition-colors ${
+                `font-ui relative inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold uppercase tracking-[0.1em] transition-colors xl:px-3 xl:text-sm ${
                   isActive ? 'text-white' : 'opacity-80 hover:opacity-100'
                 }`
               }
@@ -102,6 +121,7 @@ export function Header() {
                   : '2px solid transparent',
               })}
             >
+              {item.privateOnly && <Lock className="h-3 w-3 opacity-80" />}
               <span>{item.label}</span>
               {item.badge > 0 && (
                 <span
@@ -118,11 +138,11 @@ export function Header() {
           ))}
         </nav>
 
-        {/* Utilidades derecha: Conmutador discreto Sev | Cad + Acceso Socios */}
+        {/* Utilidades derecha: Conmutador Frito | De Cai + Acceso Socios */}
         <div className="flex items-center gap-2 sm:gap-3">
           <div
             role="group"
-            aria-label="Seleccionar Sevilla o Cádiz"
+            aria-label="Seleccionar chicharrón frito o de Cádiz"
             className="font-ui flex items-center rounded border px-1 py-0.5 text-xs font-semibold tracking-wider"
             style={{
               backgroundColor: 'var(--acdc-header-surface)',
@@ -132,9 +152,9 @@ export function Header() {
             <button
               type="button"
               onClick={() => handleSwitchAmbito('sev')}
-              title="Sevilla"
+              title="Chicharrón frito"
               aria-pressed={ambito === 'sev'}
-              className="cursor-pointer rounded px-2 py-1 transition-colors"
+              className="cursor-pointer rounded px-2 py-1 whitespace-nowrap transition-colors"
               style={
                 ambito === 'sev'
                   ? {
@@ -146,7 +166,7 @@ export function Header() {
                     }
               }
             >
-              Sev
+              Frito
             </button>
             <span
               aria-hidden="true"
@@ -158,9 +178,9 @@ export function Header() {
             <button
               type="button"
               onClick={() => handleSwitchAmbito('cad')}
-              title="Cádiz"
+              title="Chicharrón de Cádiz"
               aria-pressed={ambito === 'cad'}
-              className="cursor-pointer rounded px-2 py-1 transition-colors"
+              className="cursor-pointer rounded px-2 py-1 whitespace-nowrap transition-colors"
               style={
                 ambito === 'cad'
                   ? {
@@ -172,7 +192,7 @@ export function Header() {
                     }
               }
             >
-              Cad
+              De Cai
             </button>
           </div>
 
@@ -197,8 +217,8 @@ export function Header() {
           >
             {currentMember ? (
               <>
-                <UserCheck className="h-3.5 w-3.5" />
-                <span>{currentMember.nombre}</span>
+                <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                <span className="max-w-[96px] truncate">{currentMember.nombre}</span>
               </>
             ) : (
               <>
@@ -212,7 +232,7 @@ export function Header() {
             type="button"
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="flex cursor-pointer items-center justify-center rounded border p-1.5 md:hidden"
+            className="flex cursor-pointer items-center justify-center rounded border p-1.5 lg:hidden"
             style={{
               borderColor: 'var(--acdc-header-border)',
               color: 'var(--acdc-header-ink)',
@@ -227,7 +247,7 @@ export function Header() {
       {mobileMenuOpen && (
         <nav
           aria-label="Navegación móvil"
-          className="border-t px-4 py-3 md:hidden"
+          className="border-t px-4 py-3 lg:hidden"
           style={{
             backgroundColor: 'var(--acdc-header-surface)',
             borderColor: 'var(--acdc-header-border)',
@@ -246,7 +266,10 @@ export function Header() {
                   color: isActive ? '#ffffff' : 'var(--acdc-header-ink)',
                 })}
               >
-                <span>{item.label}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  {item.privateOnly && <Lock className="h-3.5 w-3.5 opacity-80" />}
+                  {item.label}
+                </span>
                 {item.badge > 0 && (
                   <span
                     className="rounded-full px-2 py-0.5 text-[11px] font-bold"

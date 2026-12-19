@@ -10,7 +10,7 @@ export interface ContactDispatchResult {
 function buildSubject(input: MensajeContactoInput): string {
   if (input.tipo === 'sugerencia_local') {
     const ambitoLabel =
-      input.ambitoSugerencia === 'cad' ? 'Cádiz' : 'Sevilla';
+      input.ambitoSugerencia === 'cad' ? 'De Cádiz' : 'Frito';
     return `[ACDC · Sugerencia ${ambitoLabel}] ${input.nombreLocal || 'Nuevo local'}`;
   }
   if (input.tipo === 'solicitud_socio') {
@@ -24,7 +24,7 @@ function buildPlainTextBody(input: MensajeContactoInput): string {
   if (input.tipo === 'sugerencia_local') {
     lines.push('Tipo: Sugerencia de local');
     lines.push(
-      `Tipo de chicharrón: ${input.ambitoSugerencia === 'cad' ? 'Cádiz' : 'Sevilla'}`,
+      `Tipo de chicharrón: ${input.ambitoSugerencia === 'cad' ? 'Chicharrón de Cádiz' : 'Chicharrón frito'}`,
     );
     if (input.nombreLocal) lines.push(`Local: ${input.nombreLocal}`);
     if (input.ubicacionLocal) lines.push(`Ubicación: ${input.ubicacionLocal}`);

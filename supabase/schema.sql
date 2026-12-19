@@ -58,6 +58,7 @@ create table if not exists public.resenas (
   es_ejemplo boolean not null default false,
   foto_principal_url text,
   etiquetas text[] not null default '{}',
+  historial_visitas jsonb not null default '[]'::jsonb,
   creado_por uuid references public.miembros(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -134,6 +135,53 @@ create table if not exists public.mensajes_contacto (
   created_at timestamptz not null default now()
 );
 
+-- Lista interna de bares pendientes de probar (solo socios)
+create table if not exists public.bares_pendientes (
+  id uuid primary key default gen_random_uuid(),
+  ambito public.ambito_acdc not null default 'sev',
+  nombre_local text not null,
+  ubicacion_local text not null default '',
+  notas text not null default '',
+  sugerido_por text not null default '',
+  origen text not null default 'socio' check (origen in ('publico', 'socio')),
+  probado boolean not null default false,
+  mensaje_contacto_id uuid references public.mensajes_contacto(id) on delete set null,
+  creado_por uuid references public.miembros(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_bares_pendientes_created_at
+  on public.bares_pendientes (created_at asc);
+
+-- Convocatorias de reuniones y próximas catas (públicas o solo socios)
+create table if not exists public.convocatorias (
+  id uuid primary key default gen_random_uuid(),
+  titulo text not null default 'Próxima cata',
+  nombre_bar text not null,
+  ubicacion text not null default '',
+  fecha_cata date not null,
+  hora text,
+  ambito public.ambito_acdc,
+  notas text not null default '',
+  es_publica boolean not null default false,
+  creado_por uuid references public.miembros(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_convocatorias_fecha
+  on public.convocatorias (fecha_cata asc);
+
+-- Mensajes internos entre socios
+create table if not exists public.mensajes_socios (
+  id uuid primary key default gen_random_uuid(),
+  autor_id uuid not null references public.miembros(id) on delete cascade,
+  contenido text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_mensajes_socios_created_at
+  on public.mensajes_socios (created_at desc);
+
 -- ----------------------------------------------------------------------------
 -- 3. Vista de Ranking automático por ámbito (nota media con 1 decimal)
 -- ----------------------------------------------------------------------------
@@ -174,6 +222,9 @@ alter table public.puntuaciones_resena enable row level security;
 alter table public.recetas enable row level security;
 alter table public.actas enable row level security;
 alter table public.mensajes_contacto enable row level security;
+alter table public.bares_pendientes enable row level security;
+alter table public.convocatorias enable row level security;
+alter table public.mensajes_socios enable row level security;
 
 -- Lectura pública de contenidos editoriales
 drop policy if exists "Lectura publica miembros" on public.miembros;
@@ -238,6 +289,78 @@ create policy "Socios actualizan contacto" on public.mensajes_contacto
 drop policy if exists "Socios borran contacto" on public.mensajes_contacto;
 create policy "Socios borran contacto" on public.mensajes_contacto
   for delete using (public.es_socio_activo());
+
+-- Bares pendientes (exclusivo de socios) + trigger automático desde sugerencias
+drop policy if exists "Socios gestionan bares pendientes" on public.bares_pendientes;
+create policy "Socios gestionan bares pendientes" on public.bares_pendientes
+  for all using (public.es_socio_activo()) with check (public.es_socio_activo());
+
+create or replace function public.registrar_bar_pendiente_desde_contacto()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.tipo = 'sugerencia_local' and coalesce(trim(new.nombre_local), '') <> '' then
+    insert into public.bares_pendientes (
+      ambito,
+      nombre_local,
+      ubicacion_local,
+      notas,
+      sugerido_por,
+      origen,
+      mensaje_contacto_id,
+      created_at
+    ) values (
+      coalesce(new.ambito_sugerencia, 'sev'),
+      trim(new.nombre_local),
+      coalesce(trim(new.ubicacion_local), ''),
+      coalesce(trim(new.mensaje), ''),
+      coalesce(trim(new.nombre_remitente), 'Visitante'),
+      'publico',
+      new.id,
+      coalesce(new.created_at, now())
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_sugerencia_a_bar_pendiente on public.mensajes_contacto;
+create trigger trg_sugerencia_a_bar_pendiente
+  after insert on public.mensajes_contacto
+  for each row
+  execute function public.registrar_bar_pendiente_desde_contacto();
+
+-- Convocatorias (públicas visibles para todos; privadas solo socios)
+drop policy if exists "Lectura convocatorias publicas o socios" on public.convocatorias;
+create policy "Lectura convocatorias publicas o socios" on public.convocatorias
+  for select using (es_publica = true or public.es_socio_activo());
+
+drop policy if exists "Socios gestionan convocatorias" on public.convocatorias;
+create policy "Socios gestionan convocatorias" on public.convocatorias
+  for all using (public.es_socio_activo()) with check (public.es_socio_activo());
+
+-- Tablón de mensajes internos entre socios
+drop policy if exists "Socios leen mensajes internos" on public.mensajes_socios;
+create policy "Socios leen mensajes internos" on public.mensajes_socios
+  for select using (public.es_socio_activo());
+
+drop policy if exists "Socios publican mensajes internos" on public.mensajes_socios;
+create policy "Socios publican mensajes internos" on public.mensajes_socios
+  for insert with check (public.es_socio_activo());
+
+drop policy if exists "Socios borran mensajes internos" on public.mensajes_socios;
+create policy "Socios borran mensajes internos" on public.mensajes_socios
+  for delete using (
+    exists (
+      select 1 from public.miembros m
+      where m.auth_user_id = auth.uid()
+        and m.activo = true
+        and (m.id = autor_id or m.rol = 'admin')
+    )
+  );
 
 -- ----------------------------------------------------------------------------
 -- 5. Bucket de Storage para fotos (WebP) y PDFs de actas

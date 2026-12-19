@@ -10,9 +10,14 @@ import type {
   Acta,
   ActaInput,
   Ambito,
+  BarPendiente,
+  BarPendienteInput,
   ContenidoAmbito,
+  Convocatoria,
+  ConvocatoriaInput,
   MensajeContacto,
   MensajeContactoInput,
+  MensajeSocio,
   Miembro,
   Receta,
   RecetaInput,
@@ -33,6 +38,9 @@ interface LocalState {
   recetas: Receta[];
   actas: Acta[];
   mensajesContacto: MensajeContacto[];
+  baresPendientes: BarPendiente[];
+  convocatorias: Convocatoria[];
+  mensajesSocios: MensajeSocio[];
 }
 
 function createInitialState(): LocalState {
@@ -43,6 +51,9 @@ function createInitialState(): LocalState {
     recetas: structuredClone(RECETAS_INICIALES),
     actas: structuredClone(ACTAS_INICIALES),
     mensajesContacto: [],
+    baresPendientes: [],
+    convocatorias: [],
+    mensajesSocios: [],
   };
 }
 
@@ -65,12 +76,24 @@ function loadState(): LocalState {
             paraComerAlli: r.paraComerAlli ?? true,
             paraLlevar: r.paraLlevar ?? false,
             elaboracion: r.elaboracion ?? 'desconocido',
+            historialVisitas: Array.isArray(r.historialVisitas)
+              ? r.historialVisitas
+              : [],
           }))
         : fresh.resenas,
       recetas: Array.isArray(parsed.recetas) ? parsed.recetas : fresh.recetas,
       actas: Array.isArray(parsed.actas) ? parsed.actas : fresh.actas,
       mensajesContacto: Array.isArray(parsed.mensajesContacto)
         ? parsed.mensajesContacto
+        : [],
+      baresPendientes: Array.isArray(parsed.baresPendientes)
+        ? parsed.baresPendientes
+        : [],
+      convocatorias: Array.isArray(parsed.convocatorias)
+        ? parsed.convocatorias
+        : [],
+      mensajesSocios: Array.isArray(parsed.mensajesSocios)
+        ? parsed.mensajesSocios
         : [],
     };
   } catch {
@@ -140,6 +163,15 @@ export class MockRepository implements DataRepository {
     );
   }
 
+  async getConvocatorias(): Promise<Convocatoria[]> {
+    const state = loadState();
+    const session = await this.getCurrentSession();
+    const visible = session
+      ? state.convocatorias
+      : state.convocatorias.filter((c) => c.esPublica);
+    return [...visible].sort((a, b) => a.fechaCata.localeCompare(b.fechaCata));
+  }
+
   async createResena(input: ResenaInput): Promise<Resena> {
     const state = loadState();
     const now = new Date().toISOString();
@@ -155,6 +187,7 @@ export class MockRepository implements DataRepository {
         ...p,
         nota: normalizarNota(p.nota),
       })),
+      historialVisitas: input.historialVisitas ?? [],
       esEjemplo: false,
       createdAt: now,
       updatedAt: now,
@@ -177,6 +210,7 @@ export class MockRepository implements DataRepository {
       puntuaciones: patch.puntuaciones
         ? patch.puntuaciones.map((p) => ({ ...p, nota: normalizarNota(p.nota) }))
         : current.puntuaciones,
+      historialVisitas: patch.historialVisitas ?? current.historialVisitas ?? [],
       esEjemplo: patch.esEjemplo ?? false,
       updatedAt: new Date().toISOString(),
     };
@@ -277,7 +311,7 @@ export class MockRepository implements DataRepository {
 
   async updateMiembroPerfil(
     miembroId: string,
-    patch: Pick<Miembro, 'cargo' | 'biografia'>,
+    patch: Pick<Miembro, 'nombre' | 'cargo' | 'biografia'>,
   ): Promise<Miembro> {
     const state = loadState();
     const idx = state.miembros.findIndex((m) => m.id === miembroId);
@@ -285,6 +319,104 @@ export class MockRepository implements DataRepository {
     state.miembros[idx] = { ...state.miembros[idx], ...patch };
     saveState(state);
     return state.miembros[idx];
+  }
+
+  async createConvocatoria(input: ConvocatoriaInput): Promise<Convocatoria> {
+    const state = loadState();
+    const nueva: Convocatoria = {
+      ...input,
+      id: generateId('conv'),
+      createdAt: new Date().toISOString(),
+    };
+    state.convocatorias.push(nueva);
+    saveState(state);
+    return nueva;
+  }
+
+  async updateConvocatoria(
+    id: string,
+    patch: Partial<ConvocatoriaInput>,
+  ): Promise<Convocatoria> {
+    const state = loadState();
+    const idx = state.convocatorias.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('Convocatoria no encontrada');
+    state.convocatorias[idx] = { ...state.convocatorias[idx], ...patch };
+    saveState(state);
+    return state.convocatorias[idx];
+  }
+
+  async deleteConvocatoria(id: string): Promise<void> {
+    const state = loadState();
+    state.convocatorias = state.convocatorias.filter((c) => c.id !== id);
+    saveState(state);
+  }
+
+  async getBaresPendientes(): Promise<BarPendiente[]> {
+    const session = await this.getCurrentSession();
+    if (!session) return [];
+    const state = loadState();
+    return [...state.baresPendientes].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+  }
+
+  async createBarPendiente(input: BarPendienteInput): Promise<BarPendiente> {
+    const state = loadState();
+    const nuevo: BarPendiente = {
+      ...input,
+      id: generateId('pendiente'),
+      probado: false,
+      createdAt: new Date().toISOString(),
+    };
+    state.baresPendientes.push(nuevo);
+    saveState(state);
+    return nuevo;
+  }
+
+  async toggleBarPendienteProbado(id: string, probado: boolean): Promise<void> {
+    const state = loadState();
+    const idx = state.baresPendientes.findIndex((b) => b.id === id);
+    if (idx !== -1) {
+      state.baresPendientes[idx].probado = probado;
+      saveState(state);
+    }
+  }
+
+  async deleteBarPendiente(id: string): Promise<void> {
+    const state = loadState();
+    state.baresPendientes = state.baresPendientes.filter((b) => b.id !== id);
+    saveState(state);
+  }
+
+  async getMensajesSocios(): Promise<MensajeSocio[]> {
+    const session = await this.getCurrentSession();
+    if (!session) return [];
+    const state = loadState();
+    return [...state.mensajesSocios].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+  }
+
+  async createMensajeSocio(
+    autorId: string,
+    contenido: string,
+  ): Promise<MensajeSocio> {
+    const state = loadState();
+    const nuevo: MensajeSocio = {
+      id: generateId('msocio'),
+      autorId,
+      contenido: contenido.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    state.mensajesSocios.unshift(nuevo);
+    saveState(state);
+    return nuevo;
+  }
+
+  async deleteMensajeSocio(id: string): Promise<void> {
+    const state = loadState();
+    state.mensajesSocios = state.mensajesSocios.filter((m) => m.id !== id);
+    saveState(state);
   }
 
   async uploadImage(file: File): Promise<string> {
@@ -300,18 +432,38 @@ export class MockRepository implements DataRepository {
     input: MensajeContactoInput,
   ): Promise<MensajeContacto> {
     const state = loadState();
+    const now = new Date().toISOString();
     const nuevo: MensajeContacto = {
       ...input,
       id: generateId('contacto'),
       leido: false,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
     state.mensajesContacto.unshift(nuevo);
+
+    // Sincronización automática igual que el trigger en Supabase
+    if (input.tipo === 'sugerencia_local' && input.nombreLocal?.trim()) {
+      state.baresPendientes.push({
+        id: generateId('pendiente'),
+        ambito: input.ambitoSugerencia ?? 'sev',
+        nombreLocal: input.nombreLocal.trim(),
+        ubicacionLocal: input.ubicacionLocal?.trim() ?? '',
+        notas: input.mensaje.trim(),
+        sugeridoPor: input.nombreRemitente.trim() || 'Visitante',
+        origen: 'publico',
+        probado: false,
+        mensajeContactoId: nuevo.id,
+        createdAt: now,
+      });
+    }
+
     saveState(state);
     return nuevo;
   }
 
   async getMensajesContacto(): Promise<MensajeContacto[]> {
+    const session = await this.getCurrentSession();
+    if (!session) return [];
     const state = loadState();
     return [...state.mensajesContacto].sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt),
@@ -348,10 +500,7 @@ export class MockRepository implements DataRepository {
     const normalized = identifier.trim().toLowerCase();
     const state = loadState();
     const miembro = state.miembros.find(
-      (m) =>
-        m.activo &&
-        (m.username.toLowerCase() === normalized ||
-          m.nombre.toLowerCase() === normalized),
+      (m) => m.activo && m.username.toLowerCase() === normalized,
     );
 
     if (!miembro) {

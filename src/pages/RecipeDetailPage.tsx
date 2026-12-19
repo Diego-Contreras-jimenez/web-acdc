@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { RecipeFormModal } from '../components/RecipeFormModal';
 import { useApp } from '../context/AppContext';
+import { etiquetaAmbitoChicharron } from '../utils/scoring';
 
 export function RecipeDetailPage() {
   const { slug } = useParams();
@@ -19,7 +20,7 @@ export function RecipeDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
 
   const receta = recetas.find((r) => r.slug === slug);
-  const ciudad = ambito === 'sev' ? 'Sevilla' : 'Cádiz';
+  const estiloChicharron = etiquetaAmbitoChicharron(ambito);
 
   if (!receta) {
     return (
@@ -111,7 +112,7 @@ export function RecipeDetailPage() {
                 color: 'var(--acdc-badge-ink)',
               }}
             >
-              {ciudad}
+              {estiloChicharron}
             </span>
             {receta.esEjemplo && (
               <span

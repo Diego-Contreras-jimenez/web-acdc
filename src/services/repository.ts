@@ -2,9 +2,14 @@ import type {
   Acta,
   ActaInput,
   Ambito,
+  BarPendiente,
+  BarPendienteInput,
   ContenidoAmbito,
+  Convocatoria,
+  ConvocatoriaInput,
   MensajeContacto,
   MensajeContactoInput,
+  MensajeSocio,
   Miembro,
   Receta,
   RecetaInput,
@@ -21,12 +26,13 @@ export interface AuthResult {
 export interface DataRepository {
   readonly mode: 'local' | 'supabase';
 
-  // Lecturas
+  // Lecturas públicas (o filtradas por RLS)
   getMiembros(): Promise<Miembro[]>;
   getContenidoAmbito(ambito: Ambito): Promise<ContenidoAmbito>;
   getResenas(ambito: Ambito): Promise<Resena[]>;
   getRecetas(ambito: Ambito): Promise<Receta[]>;
   getActas(): Promise<Acta[]>;
+  getConvocatorias(): Promise<Convocatoria[]>;
 
   // Escrituras (requieren socio autenticado)
   createResena(input: ResenaInput): Promise<Resena>;
@@ -43,8 +49,27 @@ export interface DataRepository {
 
   updateMiembroPerfil(
     miembroId: string,
-    patch: Pick<Miembro, 'cargo' | 'biografia'>,
+    patch: Pick<Miembro, 'nombre' | 'cargo' | 'biografia'>,
   ): Promise<Miembro>;
+
+  // Convocatorias / Próximas catas
+  createConvocatoria(input: ConvocatoriaInput): Promise<Convocatoria>;
+  updateConvocatoria(
+    id: string,
+    input: Partial<ConvocatoriaInput>,
+  ): Promise<Convocatoria>;
+  deleteConvocatoria(id: string): Promise<void>;
+
+  // Lista interna de bares pendientes (solo socios)
+  getBaresPendientes(): Promise<BarPendiente[]>;
+  createBarPendiente(input: BarPendienteInput): Promise<BarPendiente>;
+  toggleBarPendienteProbado(id: string, probado: boolean): Promise<void>;
+  deleteBarPendiente(id: string): Promise<void>;
+
+  // Tablón de mensajes internos entre socios (solo socios)
+  getMensajesSocios(): Promise<MensajeSocio[]>;
+  createMensajeSocio(autorId: string, contenido: string): Promise<MensajeSocio>;
+  deleteMensajeSocio(id: string): Promise<void>;
 
   // Subida de medios (WebP en Storage o dataURL en local)
   uploadImage(file: File, folder: 'resenas' | 'recetas'): Promise<string>;

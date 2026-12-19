@@ -27,7 +27,11 @@
 - [ ] Subir `main` a GitHub y desplegar en Vercel o Cloudflare Pages con las variables de entorno configuradas.
 - [ ] Registrar la URL pública en Supabase (`Authentication -> URL Configuration`) y compartir con Diego, Guille y Emilio.
 
-## Fase 4 — Evolución (opcional)
-- [ ] Mapa interactivo de bares filtrado por `Sev / Cad`.
+## Fase 4 — Evolución y mejoras funcionales
+- [x] Enfoque «Frito / De Cai» (bares de Sevilla por tipo de chicharrón) con emblema alternativo de Cádiz (lonchas + limón).
+- [x] Pseudónimos (alias públicos) editables por cada socio manteniendo credenciales de acceso.
+- [x] Participación parcial en reseñas (`1/3`, `2/3`, `3/3` socios) + contador e historial de visitas/re-catas.
+- [x] Tarjeta de convocatorias / próximas catas en Inicio con visibilidad pública o solo socios.
+- [x] Zona Socios privada: lista cronológica de bares pendientes (automática desde Contacto + alta manual) y tablón de mensajes internos.
+- [ ] Mapa interactivo de bares filtrado por `Frito / De Cai`.
 - [ ] Comparador y premios anuales de la ACDC.
-- [ ] Gestión ampliada de galería y nuevos ámbitos si la asociación crece.

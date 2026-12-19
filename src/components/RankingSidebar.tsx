@@ -49,9 +49,10 @@ function MedalBadge({ position }: { position: number }) {
 }
 
 function RankingListContent({ onSelect }: { onSelect?: () => void }) {
-  const { ambito, resenas } = useApp();
+  const { ambito, resenas, miembros } = useApp();
   const { slug } = useParams();
-  const nombreCiudad = ambito === 'sev' ? 'Sevilla' : 'Cádiz';
+  const etiquetaEstilo = ambito === 'sev' ? 'Frito' : 'De Cádiz';
+  const totalSocios = Math.max(miembros.length, 3);
 
   return (
     <div
@@ -70,7 +71,7 @@ function RankingListContent({ onSelect }: { onSelect?: () => void }) {
           <span>Cuadro de Honor</span>
         </div>
         <h2 className="font-display mt-0.5 text-lg font-bold tracking-tight">
-          Ranking · {nombreCiudad}
+          Ranking · {etiquetaEstilo}
         </h2>
       </div>
 
@@ -88,6 +89,7 @@ function RankingListContent({ onSelect }: { onSelect?: () => void }) {
         <ol className="space-y-2">
           {resenas.map((item) => {
             const isCurrent = slug === item.slug;
+            const votos = item.puntuaciones.length;
             return (
               <li key={item.id}>
                 <Link
@@ -118,10 +120,22 @@ function RankingListContent({ onSelect }: { onSelect?: () => void }) {
                       )}
                     </div>
                     <div
-                      className="font-ui truncate text-[11px]"
+                      className="font-ui flex items-center gap-1.5 truncate text-[11px]"
                       style={{ color: 'var(--acdc-ink-soft)' }}
                     >
-                      {item.barrioZona}
+                      <span className="truncate">{item.barrioZona}</span>
+                      <span>·</span>
+                      <span className="shrink-0">
+                        {votos}/{totalSocios}
+                      </span>
+                      {item.numeroVisitas > 1 && (
+                        <>
+                          <span>·</span>
+                          <span className="shrink-0 font-semibold">
+                            {item.numeroVisitas}.ª vis.
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div
@@ -168,7 +182,7 @@ function RankingListContent({ onSelect }: { onSelect?: () => void }) {
 export function RankingSidebarDesktop() {
   return (
     <aside
-      aria-label="Ranking de restaurantes"
+      aria-label="Ranking de bares"
       className="hidden w-[290px] shrink-0 lg:block xl:w-[310px]"
     >
       <div className="sticky top-24">
@@ -181,7 +195,7 @@ export function RankingSidebarDesktop() {
 export function RankingMobileBar() {
   const { ambito, resenas } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const nombreCiudad = ambito === 'sev' ? 'Sevilla' : 'Cádiz';
+  const etiquetaEstilo = ambito === 'sev' ? 'Frito' : 'De Cádiz';
   const lider = resenas[0];
 
   return (
@@ -200,7 +214,7 @@ export function RankingMobileBar() {
               style={{ color: 'var(--acdc-primary)' }}
             />
             <span className="font-ui truncate font-semibold">
-              Ranking · {nombreCiudad}
+              Ranking · {etiquetaEstilo}
               {lider ? (
                 <span
                   className="ml-1.5 font-normal"
@@ -231,7 +245,7 @@ export function RankingMobileBar() {
           className="fixed inset-0 z-50 flex lg:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label={`Ranking en ${nombreCiudad}`}
+          aria-label={`Ranking chicharrón ${etiquetaEstilo}`}
         >
           <div
             className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
@@ -243,7 +257,7 @@ export function RankingMobileBar() {
           >
             <div className="mb-3 flex items-center justify-between">
               <span className="font-display text-base font-bold">
-                Ranking · {nombreCiudad}
+                Ranking · {etiquetaEstilo}
               </span>
               <button
                 type="button"

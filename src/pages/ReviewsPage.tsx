@@ -3,19 +3,29 @@ import { Link } from 'react-router-dom';
 import {
   Calendar,
   Flame,
+  History,
   MapPin,
   MapPinPlus,
+  Minus,
   Plus,
   Search,
   ShoppingBag,
   Star,
   Store,
+  TrendingDown,
+  TrendingUp,
   Truck,
+  Users,
 } from 'lucide-react';
 import { ReviewFormModal } from '../components/ReviewFormModal';
 import { useApp } from '../context/AppContext';
 import type { ResenaConRanking } from '../types/domain';
-import { formatearFechaEs, formatearNota } from '../utils/scoring';
+import {
+  etiquetaAmbitoChicharron,
+  formatearDiferenciaNota,
+  formatearFechaEs,
+  formatearNota,
+} from '../utils/scoring';
 
 function ReviewAttributes({ item }: { item: ResenaConRanking }) {
   const hasAny =
@@ -91,6 +101,9 @@ function ReviewCard({
   highlighted?: boolean;
 }) {
   const { ambito, miembros } = useApp();
+  const totalSocios = Math.max(miembros.length, 3);
+  const votos = item.puntuaciones.length;
+  const delta = item.diferenciaNotaAnterior;
 
   return (
     <article
@@ -139,6 +152,41 @@ function ReviewCard({
                   Favorito
                 </span>
               )}
+              {item.numeroVisitas > 1 && (
+                <span
+                  className="font-ui inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: 'var(--acdc-surface-alt)',
+                    borderColor: 'var(--acdc-border-strong)',
+                    color: 'var(--acdc-ink)',
+                  }}
+                >
+                  <History className="h-3 w-3" />
+                  {item.numeroVisitas}.ª visita
+                  {delta !== undefined && (
+                    <span
+                      className="inline-flex items-center gap-0.5 font-bold"
+                      style={{
+                        color:
+                          delta > 0
+                            ? '#1d6b3b'
+                            : delta < 0
+                              ? '#8f1d18'
+                              : 'var(--acdc-ink-soft)',
+                      }}
+                    >
+                      {delta > 0 ? (
+                        <TrendingUp className="h-3 w-3" />
+                      ) : delta < 0 ? (
+                        <TrendingDown className="h-3 w-3" />
+                      ) : (
+                        <Minus className="h-3 w-3" />
+                      )}
+                      {formatearDiferenciaNota(delta)}
+                    </span>
+                  )}
+                </span>
+              )}
               {item.esEjemplo && (
                 <span
                   className="font-ui rounded-sm border border-dashed px-2 py-0.5 text-[11px] font-semibold"
@@ -171,6 +219,13 @@ function ReviewCard({
             </span>
             <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wider opacity-80">
               / 10
+            </span>
+            <span
+              className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold"
+              title={`Nota propuesta por ${votos} de ${totalSocios} socios`}
+            >
+              <Users className="h-2.5 w-2.5" />
+              {votos}/{totalSocios}
             </span>
           </div>
         </div>
@@ -209,9 +264,9 @@ function ReviewCard({
           {miembros.map((m) => {
             const p = item.puntuaciones.find((s) => s.miembroId === m.id);
             return (
-              <div key={m.id}>
+              <div key={m.id} className={p ? '' : 'opacity-50'}>
                 <span
-                  className="font-ui block text-[11px] font-semibold uppercase tracking-wider"
+                  className="font-ui block truncate text-[11px] font-semibold uppercase tracking-wider"
                   style={{ color: 'var(--acdc-ink-soft)' }}
                 >
                   {m.nombre}
@@ -258,7 +313,7 @@ export function ReviewsPage() {
   const [orden, setOrden] = useState<'nota' | 'fecha'>('nota');
   const [formOpen, setFormOpen] = useState(false);
 
-  const ciudad = ambito === 'sev' ? 'Sevilla' : 'Cádiz';
+  const estiloChicharron = etiquetaAmbitoChicharron(ambito);
 
   const filtradas = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -285,10 +340,10 @@ export function ReviewsPage() {
             className="font-ui text-[11px] font-bold uppercase tracking-[0.18em]"
             style={{ color: 'var(--acdc-primary)' }}
           >
-            {ciudad}
+            {estiloChicharron} · Sevilla
           </span>
           <h1 className="font-display mt-1 text-3xl font-bold">
-            Reseñas de Restaurantes
+            Reseñas de Bares y Tabernas
           </h1>
         </div>
 
@@ -347,7 +402,7 @@ export function ReviewsPage() {
             className="font-serif-body text-sm italic"
             style={{ color: 'var(--acdc-ink-muted)' }}
           >
-            Todavía no hay locales marcados como favoritos en {ciudad}.
+            Todavía no hay locales marcados como favoritos en {estiloChicharron.toLowerCase()}.
           </p>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">

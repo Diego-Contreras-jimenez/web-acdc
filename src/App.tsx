@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { AppProvider } from './context/AppContext';
 import { ContactPage } from './pages/ContactPage';
 import { HomePage } from './pages/HomePage';
+import { MembersAreaPage } from './pages/MembersAreaPage';
 import { MinutesPage } from './pages/MinutesPage';
 import { RecipeDetailPage } from './pages/RecipeDetailPage';
 import { RecipesPage } from './pages/RecipesPage';
@@ -40,6 +41,7 @@ export function App() {
           <Route path="recetas/:slug" element={<RecipeDetailPage />} />
           <Route path="actas" element={<MinutesPage />} />
           <Route path="contacto" element={<ContactPage />} />
+          <Route path="socios" element={<MembersAreaPage />} />
           <Route path="*" element={<Navigate to="." replace />} />
         </Route>
 

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { KeyRound, Lock, LogOut, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { KeyRound, Lock, LogOut, ShieldCheck, UserPen, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function LoginModal() {
@@ -11,6 +11,7 @@ export function LoginModal() {
     login,
     logout,
     changePassword,
+    updateMiembroPerfil,
   } = useApp();
 
   const [identifier, setIdentifier] = useState('');
@@ -18,10 +19,19 @@ export function LoginModal() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [aliasDraft, setAliasDraft] = useState('');
+  const [aliasSaving, setAliasSaving] = useState(false);
+
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState<{ text: string; ok: boolean } | null>(null);
+
+  useEffect(() => {
+    if (currentMember) {
+      setAliasDraft(currentMember.nombre);
+    }
+  }, [currentMember]);
 
   if (!loginModalOpen) return null;
 
@@ -64,6 +74,23 @@ export function LoginModal() {
       setPwdMsg({ text: 'Contraseña actualizada correctamente.', ok: true });
     } else {
       setPwdMsg({ text: res.error ?? 'No se pudo cambiar la contraseña.', ok: false });
+    }
+  };
+
+  const handleSaveAlias = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!currentMember) return;
+    const clean = aliasDraft.trim();
+    if (!clean) return;
+    setAliasSaving(true);
+    try {
+      await updateMiembroPerfil(currentMember.id, {
+        nombre: clean,
+        cargo: currentMember.cargo,
+        biografia: currentMember.biografia,
+      });
+    } finally {
+      setAliasSaving(false);
     }
   };
 
@@ -212,9 +239,50 @@ export function LoginModal() {
                   className="font-ui text-xs"
                   style={{ color: 'var(--acdc-ink-muted)' }}
                 >
-                  {currentMember.cargo}
+                  {currentMember.cargo} · Usuario de acceso: <strong>{currentMember.username}</strong>
                 </p>
               </div>
+            </div>
+
+            <div
+              className="mb-4 border-t pt-4"
+              style={{ borderColor: 'var(--acdc-border)' }}
+            >
+              <h3 className="font-ui mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+                <UserPen className="h-3.5 w-3.5" />
+                Alias público (pseudónimo)
+              </h3>
+              <form onSubmit={handleSaveAlias} className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={aliasDraft}
+                  onChange={(e) => setAliasDraft(e.target.value)}
+                  placeholder="Tu pseudónimo público"
+                  className="font-serif-body flex-1 rounded-sm border px-3 py-1.5 text-sm"
+                  style={{
+                    backgroundColor: 'var(--acdc-bg)',
+                    borderColor: 'var(--acdc-border-strong)',
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={aliasSaving || !aliasDraft.trim()}
+                  className="font-ui cursor-pointer rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider disabled:opacity-60"
+                  style={{
+                    backgroundColor: 'var(--acdc-surface-alt)',
+                    borderColor: 'var(--acdc-border-strong)',
+                  }}
+                >
+                  {aliasSaving ? '…' : 'Guardar'}
+                </button>
+              </form>
+              <p
+                className="font-ui mt-1 text-[11px]"
+                style={{ color: 'var(--acdc-ink-soft)' }}
+              >
+                Solo cambia el nombre mostrado en la web; tu usuario de acceso sigue siendo «{currentMember.username}».
+              </p>
             </div>
 
             <div

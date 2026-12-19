@@ -9,10 +9,12 @@ export type TipoMensajeContacto =
   | 'solicitud_socio'
   | 'otro';
 
+export type OrigenBarPendiente = 'publico' | 'socio';
+
 export interface Miembro {
   id: string;
-  username: string;
-  nombre: string;
+  username: string; // Identificador de acceso (no se muestra en la web pública)
+  nombre: string; // Alias / pseudónimo público editable por el socio
   cargo: string;
   biografia: string;
   rol: RolMiembro;
@@ -37,6 +39,19 @@ export interface PuntuacionMiembro {
   comentarioBreve?: string;
 }
 
+export interface VisitaHistorial {
+  id: string;
+  numeroVisita: number; // 1, 2, ...
+  fechaVisita: string; // YYYY-MM-DD
+  precioOrientativo?: string;
+  resumen: string;
+  textoResena: string;
+  puntuaciones: PuntuacionMiembro[];
+  notaMedia: number;
+  participantesCount: number;
+  totalSociosReferencia: number;
+}
+
 export interface Resena {
   id: string;
   ambito: Ambito;
@@ -45,7 +60,7 @@ export interface Resena {
   barrioZona: string;
   direccion: string;
   enlaceMaps?: string;
-  fechaVisita: string; // YYYY-MM-DD
+  fechaVisita: string; // YYYY-MM-DD (visita más reciente)
   precioOrientativo: string;
   resumen: string;
   textoResena: string;
@@ -56,15 +71,18 @@ export interface Resena {
   esEjemplo?: boolean;
   fotoPrincipalUrl?: string;
   etiquetas: string[];
-  puntuaciones: PuntuacionMiembro[];
+  puntuaciones: PuntuacionMiembro[]; // Solo socios que participaron en la cata actual
+  historialVisitas: VisitaHistorial[]; // Visitas anteriores ordenadas cronológicamente (1.ª, 2.ª...)
   creadoPor: string; // miembroId
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ResenaConRanking extends Resena {
-  notaMedia: number; // redondeada a 1 decimal sobre 10
+  notaMedia: number; // redondeada a 1 decimal sobre 10 (de la visita más reciente)
   posicionRanking: number;
+  numeroVisitas: number; // historialVisitas.length + 1
+  diferenciaNotaAnterior?: number; // notaMedia - nota de la visita inmediatamente anterior
 }
 
 export type DificultadReceta = 'Fácil' | 'Media' | 'Alta';
@@ -119,7 +137,44 @@ export interface MensajeContacto {
   createdAt: string;
 }
 
+export interface BarPendiente {
+  id: string;
+  ambito: Ambito;
+  nombreLocal: string;
+  ubicacionLocal: string;
+  notas: string;
+  sugeridoPor: string;
+  origen: OrigenBarPendiente;
+  probado: boolean;
+  mensajeContactoId?: string;
+  creadoPor?: string;
+  createdAt: string;
+}
+
+export interface Convocatoria {
+  id: string;
+  titulo: string;
+  nombreBar: string;
+  ubicacion: string;
+  fechaCata: string; // YYYY-MM-DD
+  hora?: string;
+  ambito?: Ambito;
+  notas: string;
+  esPublica: boolean;
+  creadoPor?: string;
+  createdAt: string;
+}
+
+export interface MensajeSocio {
+  id: string;
+  autorId: string;
+  contenido: string;
+  createdAt: string;
+}
+
 export type ResenaInput = Omit<Resena, 'id' | 'slug' | 'createdAt' | 'updatedAt'>;
 export type RecetaInput = Omit<Receta, 'id' | 'slug' | 'createdAt' | 'updatedAt'>;
 export type ActaInput = Omit<Acta, 'id' | 'createdAt' | 'updatedAt'>;
 export type MensajeContactoInput = Omit<MensajeContacto, 'id' | 'leido' | 'createdAt'>;
+export type BarPendienteInput = Omit<BarPendiente, 'id' | 'probado' | 'createdAt'>;
+export type ConvocatoriaInput = Omit<Convocatoria, 'id' | 'createdAt'>;

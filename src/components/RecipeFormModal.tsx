@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { DificultadReceta, Receta } from '../types/domain';
+import { etiquetaAmbitoChicharron } from '../utils/scoring';
 
 interface RecipeFormModalProps {
   open: boolean;
@@ -45,7 +46,7 @@ export function RecipeFormModal({
 
   if (!open || !currentMember) return null;
 
-  const ciudad = ambito === 'sev' ? 'Sevilla' : 'Cádiz';
+  const estiloChicharron = etiquetaAmbitoChicharron(ambito);
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -132,7 +133,7 @@ export function RecipeFormModal({
             className="font-ui text-[11px] font-bold uppercase tracking-[0.16em]"
             style={{ color: 'var(--acdc-primary)' }}
           >
-            {ciudad}
+            {estiloChicharron}
           </span>
           <h2 className="font-display mt-0.5 text-2xl font-bold">
             {editing ? 'Editar receta' : 'Nueva receta'}

@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import { ChefHat, Clock, Plus, Users } from 'lucide-react';
 import { RecipeFormModal } from '../components/RecipeFormModal';
 import { useApp } from '../context/AppContext';
+import { etiquetaAmbitoChicharron } from '../utils/scoring';
 
 export function RecipesPage() {
   const { ambito, recetas, miembros, currentMember } = useApp();
   const [formOpen, setFormOpen] = useState(false);
 
-  const ciudad = ambito === 'sev' ? 'Sevilla' : 'Cádiz';
+  const estiloChicharron = etiquetaAmbitoChicharron(ambito);
 
   const getAuthorName = (autorId: string) =>
     miembros.find((m) => m.id === autorId)?.nombre ?? 'Socio ACDC';
@@ -21,7 +22,7 @@ export function RecipesPage() {
             className="font-ui text-[11px] font-bold uppercase tracking-[0.18em]"
             style={{ color: 'var(--acdc-primary)' }}
           >
-            {ciudad}
+            {estiloChicharron}
           </span>
           <h1 className="font-display mt-1 text-3xl font-bold">
             Recetas de Chicharrones
@@ -49,7 +50,7 @@ export function RecipesPage() {
           className="classic-card rounded-sm p-8 text-center"
           style={{ color: 'var(--acdc-ink-muted)' }}
         >
-          Todavía no hay recetas publicadas en {ciudad}.
+          Todavía no hay recetas publicadas de {estiloChicharron.toLowerCase()}.
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
